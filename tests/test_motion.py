@@ -79,4 +79,8 @@ class Tests(unittest.TestCase):
             link = robot.find(f"link[@name='{child}']")
             centers.append(float(link.findtext("pose").split()[1]))
             self.assertEqual(float(link.findtext(".//radius")), float(drive.findtext("wheel_radius")))
+            # Bound the edge-to-edge variation in track to 1% of center spacing.
+            width = float(link.findtext(".//length"))
+            self.assertGreater(width, 0)
+            self.assertLessEqual(width, 0.01*float(drive.findtext("wheel_separation")))
         self.assertAlmostEqual(centers[0]-centers[1], float(drive.findtext("wheel_separation")))

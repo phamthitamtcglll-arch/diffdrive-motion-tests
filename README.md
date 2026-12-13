@@ -56,6 +56,12 @@ The cart has two 0.08 m wheels spaced 0.40 m apart, two low-friction skid contac
 | spin | 0 | 0.60 | 0, 0, 1.80 |
 | arc | 0.18 | 0.40 | 0.4194, 0.2869, 1.20 |
 
+### Contact geometry regression
+
+The wheel inertia represents the full 40 mm width. Each collision uses a centered 4 mm contact strip to approximate the ideal differential-drive contact line. A contact at either edge then changes the effective track by at most 4 mm. This is a simplified benchmark, not a tire model.
+
+In the [first simulation](https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/actions/runs/49158698658) with full-width cylindrical contacts, the spin ended at 1.992 rad for a 1.800 rad target. Wheel odometry gave 1.799 rad. The steady yaw rate of about 0.667 rad/s implies a 0.36 m effective track at the commanded wheel speeds, consistent with contact at the inner edges. The recorder does not measure contact locations. To investigate, set both cylinder lengths back to 0.04 in a scratch copy and compare the spin and arc reports under the same limits. Results can vary by solver.
+
 ### Bring your own trace
 
 One case per UTF-8 CSV, SI units, X forward, Y left, positive yaw counterclockwise. Use this exact header.
