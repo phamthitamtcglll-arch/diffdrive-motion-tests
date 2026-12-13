@@ -1,0 +1,60 @@
+name: checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install .
+      - run: python -m unittest discover -s tests -v
+      - run: |
+          motioncheck demo reports
+          for case in straight reverse spin arc; do
+            motioncheck check "$case" "reports/$case.csv"
+          done
+
+  simulation:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy-ros-base
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install simulator and bridge
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            python3-venv ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge \
+            ros-jazzy-gz-tools-vendor ros-jazzy-nav-msgs
+          dpkg-query -W 'ros-jazzy-*gz*'
+      - name: Run physics and score the recorded traces
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          python3 -m venv --system-site-packages /tmp/bench-env
+          source /tmp/bench-env/bin/activate
+          python -m pip install .
+          mkdir -p "$PWD/reports"
+          TMPDIR="$PWD/reports" bash sim/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulated-motion
+          path: |
+            reports/motion-bench.*/*.csv
+            reports/motion-bench.*/*.json
+          if-no-files-found: warn
+          retention-days: 7
