@@ -27,6 +27,31 @@ class Tests(unittest.TestCase):
                     self.assertEqual(data["failed"], ["drift_m"] if fault else [])
                 self.run_cli("demo", folder, status=2)
 
+    def test_batch_keeps_single_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp)/"a", Path(tmp)/"b"
+            self.run_cli("demo", a)
+            self.run_cli("demo", b)
+            good = json.loads(self.run_cli("summarize", a, b))
+            self.assertEqual(good["trials"], 2)
+            self.assertFalse(good["failed"])
+            from motioncheck import save
+            save(b/"spin.csv", synthetic("spin", True))
+            result = json.loads(self.run_cli("summarize", a, b, status=1))
+            self.assertEqual(result["failed"], [dict(trial=2, case="spin", metrics=["drift_m"])])
+            stats = result["cases"]["spin"]["peak_stats"]["drift_m"]
+            self.assertEqual(stats["worst_trial"], 2)
+            self.assertAlmostEqual(stats["mean"], 0.06)
+            self.assertAlmostEqual(stats["sample_sd"], 0.12/math.sqrt(2))
+
+    def test_batch_rejects_missing_or_duplicate_trials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp)/"a"
+            self.run_cli("demo", a)
+            self.run_cli("summarize", a, status=2)
+            self.run_cli("summarize", a, a, status=2)
+            self.run_cli("summarize", a, Path(tmp)/"b", status=2)
+
     def test_analytic_endpoints(self):
         self.assertAlmostEqual(expected("straight", 3)[0], 0.6)
         self.assertAlmostEqual(expected("reverse", 3)[0], -0.45)

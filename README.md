@@ -45,6 +45,25 @@ bash sim/run.sh
 
 Omit sudo as root. The runner selects a local ROS domain and Gazebo partition, starts a headless physics server and [ros_gz_bridge](https://github.com/gazebosim/ros_gz/tree/jazzy/ros_gz_bridge), then prints a unique report directory. Open its CSV and JSON files or replay one with `motioncheck check arc /path/to/arc.csv`. On timeout check the two logs for missing plugins or topic discovery. CI has separate synthetic and simulation jobs. Only the simulation job produces physics traces, kept as an artifact for seven days when available. The image tag and apt packages can change. See the CI log for installed Gazebo package versions.
 
+### Độ lặp lại / Repeatability
+
+Chạy từ thư mục gốc sau khi chuẩn bị môi trường ở trên. Lệnh sau khởi động mới Gazebo và bridge cho mỗi lượt. Chọn thư mục chưa tồn tại. Một ca trượt ở bất kỳ lượt nào cũng làm cả đợt trượt.
+
+```bash
+bash sim/repeat.sh 5 trials
+motioncheck summarize trials/trial-{1..5}
+```
+
+Run 2–100 fresh trials in a new directory relative to the repository root, or use an absolute path. The second command replays the five sets of CSVs offline in Bash. With Python alone, supply the trial directories individually in the desired order. For the release data, extract the archive and run the following in its root:
+
+```sh
+motioncheck summarize trial-1 trial-2 trial-3 trial-4 trial-5
+```
+
+`summary.json` reports min, mean, max and sample standard deviation (denominator n−1) of **per-trial peak errors** for each case, with the first worst trial numbered from 1. Every trial must have all four valid CSVs. A missing or invalid trace returns 2, and any threshold violation returns 1 even if the mean passes. Use independent captures. The CLI checks distinct directory paths but cannot detect copied data. Five trials describe short-run variation on one runner, not variability across hardware or simulator versions.
+
+See [changes](CHANGELOG.md) and [report a problem](https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/issues/new/choose).
+
 ### Protocol
 
 The cart has two 0.08 m wheels spaced 0.40 m apart, two low-friction skid contacts, and a 1 ms physics step. No downloads of world assets are needed. A Twist on `/bench/cmd_vel` drives [DiffDrive](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1DiffDrive.html). It reports wheel odometry on `/bench/wheels`. A separate [OdometryPublisher](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1OdometryPublisher.html) measures the model pose on `/bench/truth`. Both use 50 Hz. Pair messages in order within 10 ms using simulation stamps. Allow 1 s at zero command before each case. The cases run consecutively with a fresh local origin each time.

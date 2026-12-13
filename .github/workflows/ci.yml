@@ -26,7 +26,7 @@ jobs:
   simulation:
     runs-on: ubuntu-24.04
     container: ros:jazzy-ros-base
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash
@@ -47,14 +47,14 @@ jobs:
           python3 -m venv --system-site-packages /tmp/bench-env
           source /tmp/bench-env/bin/activate
           python -m pip install .
-          mkdir -p "$PWD/reports"
-          TMPDIR="$PWD/reports" bash sim/run.sh
+          bash sim/repeat.sh 5 reports
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: simulated-motion
           path: |
-            reports/motion-bench.*/*.csv
-            reports/motion-bench.*/*.json
-          if-no-files-found: warn
+            reports/trial-*/*.csv
+            reports/trial-*/*.json
+            reports/summary.json
+          if-no-files-found: error
           retention-days: 7

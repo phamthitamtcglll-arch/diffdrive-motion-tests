@@ -4,6 +4,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import statistics
 import sys
 
 # body linear velocity [m/s], yaw rate [rad/s]
@@ -89,6 +90,32 @@ def evaluate(case, rows):
                 peak_time_s=times, limits=LIMITS, failed=failures)
 
 
+def summarize(directories):
+    """Recompute every peak from the CSVs. A single failed trial fails the batch."""
+    if len(directories) < 2 or len({p.resolve() for p in directories}) != len(directories):
+        raise ValueError("use at least two distinct trial directories")
+    cases, failed = {}, []
+    for case in CASES:
+        trials = []
+        for i, folder in enumerate(directories, 1):
+            path = folder / f"{case}.csv"
+            try:
+                score = evaluate(case, read(path))
+            except (ValueError, OSError, csv.Error) as exc:
+                raise ValueError(f"trial {i}, {case}: {exc}") from exc
+            trials.append(score)
+            if score["failed"]:
+                failed.append(dict(trial=i, case=case, metrics=score["failed"]))
+        stats = {}
+        for metric in LIMITS:
+            values = [trial["peaks"][metric] for trial in trials]
+            stats[metric] = dict(min=min(values), mean=statistics.mean(values),
+                                 max=max(values), sample_sd=statistics.stdev(values),
+                                 worst_trial=values.index(max(values))+1)
+        cases[case] = dict(peak_stats=stats, samples=[r["samples"] for r in trials])
+    return dict(trials=len(directories), limits=LIMITS, cases=cases, failed=failed)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -98,6 +125,8 @@ def main(argv=None):
     check = sub.add_parser("check", help="score one synchronized trace")
     check.add_argument("case", choices=CASES)
     check.add_argument("csv", type=Path)
+    batch = sub.add_parser("summarize", help="compare per-case peaks across complete runs")
+    batch.add_argument("directories", type=Path, nargs="+")
     args = parser.parse_args(argv)
     try:
         if args.operation == "demo":
@@ -106,7 +135,10 @@ def main(argv=None):
                 save(args.directory / f"{case}.csv", synthetic(case, args.fault))
             print("Synthetic CSV only:", args.directory)
             return 0
-        result = evaluate(args.case, read(args.csv))
+        if args.operation == "summarize":
+            result = summarize(args.directories)
+        else:
+            result = evaluate(args.case, read(args.csv))
         print(json.dumps(result, allow_nan=False))
         return int(bool(result["failed"]))
     except (ValueError, OSError, csv.Error) as exc:
