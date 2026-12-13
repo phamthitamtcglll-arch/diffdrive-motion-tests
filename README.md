@@ -29,6 +29,29 @@ python -m unittest discover -s tests -v
 
 Use `motioncheck demo reports/fault --fault` for a constant 0.04 m/s bias on the odometry X channel. Expect `motioncheck check reverse reports/fault/reverse.csv` to fail on drift alone. The generator uses the same ideal equations as the scorer. Separate tests check numeric endpoints, unexpected stops, transient errors, rotations and angle wrap.
 
+## ROS 2 bags · Chấm bản ghi có sẵn
+
+Trên nhánh `main`, cài thêm gói đọc bag. Máy chấm không cần chạy ROS. Chỉ dùng bản ghi đáng tin cậy. Chọn hai topic Odometry khác nhau, một từ bánh xe và một từ phép đo tham chiếu độc lập. Ví dụ dưới áp dụng cho ca chạy thẳng 0,20 m/s trong 3 giây. Nếu bản ghi có đoạn chờ, dùng `--start-ns` với thời gian tuyệt đối của thông điệp tham chiếu khi bắt đầu chạy.
+
+```sh
+python -m pip install ".[bag]"
+motioncheck bag straight recordings/straight-bag --odom /bench/wheels --truth /bench/truth --export paired.csv
+motioncheck check straight paired.csv
+```
+
+The bag reader is available from source after v0.1.0. It uses the optional [rosbags](https://ternaris.gitlab.io/rosbags/topics/rosbag2.html) library. Supply a trusted ROS 2 directory with `metadata.yaml`, CDR-encoded `nav_msgs/msg/Odometry` and MCAP or SQLite3 storage. The default topics match the simulation. Use the command profile in the table below. The tool does not infer commands, transform frames or compensate clock offsets.
+
+Pair messages once in increasing header timestamp order within 10 ms. The first matched reference sample sets time zero. With `--start-ns`, this must be at or up to 50 ms after that absolute reference stamp. Scoring stops at the first pair at or beyond 3 s, subject to the same duration and gap limits as CSV. Reject frame changes, non-monotone times, invalid quaternions and missing or identical topics. `--export` requires a new file and also works on out-of-tolerance traces. For the offline format tests run `python -m unittest discover -s tests -p test_bag.py -v`.
+
+To generate a real bag from the included isolated Gazebo experiment, install the ROS dependencies below plus `ros-jazzy-rosbag2-py` and `ros-jazzy-rosbag2-storage-mcap`. From the sourced environment, install the bag extra and run the following with a fresh output directory.
+
+```bash
+MOTIONCHECK_BAGS=1 bash sim/run.sh recordings
+motioncheck bag arc recordings/arc-bag
+```
+
+This records paired messages during each commanded case, excluding warm-up. CI replays each MCAP through the installed CLI and compares the full JSON score with the online CSV result. Only simulated bag inputs from the first trial are included alongside the CSV reports in the CI artifact.
+
 ## ROS 2 + Gazebo · Mô phỏng vật lý
 
 Target environment is an isolated Ubuntu 24.04 instance with [ROS 2 Jazzy and Gazebo Harmonic](https://gazebosim.org/docs/harmonic/ros_installation/). Use ROS apt sources and ROS base as in the `ros:jazzy-ros-base` container. Run these commands from the repo root with no other robot or ROS nodes attached. The benchmark sends velocity commands. Use a dedicated simulation environment only.

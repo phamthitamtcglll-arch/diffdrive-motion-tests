@@ -125,6 +125,13 @@ def main(argv=None):
     check = sub.add_parser("check", help="score one synchronized trace")
     check.add_argument("case", choices=CASES)
     check.add_argument("csv", type=Path)
+    bag = sub.add_parser("bag", help="score a 3 s window from a ROS 2 bag directory")
+    bag.add_argument("case", choices=CASES)
+    bag.add_argument("directory", type=Path)
+    bag.add_argument("--odom", default="/bench/wheels")
+    bag.add_argument("--truth", default="/bench/truth")
+    bag.add_argument("--start-ns", type=int, help="absolute reference header timestamp")
+    bag.add_argument("--export", type=Path, help="write paired observations to a new CSV")
     batch = sub.add_parser("summarize", help="compare per-case peaks across complete runs")
     batch.add_argument("directories", type=Path, nargs="+")
     args = parser.parse_args(argv)
@@ -135,7 +142,16 @@ def main(argv=None):
                 save(args.directory / f"{case}.csv", synthetic(case, args.fault))
             print("Synthetic CSV only:", args.directory)
             return 0
-        if args.operation == "summarize":
+        if args.operation == "bag":
+            from motionbag import read_bag
+            rows = read_bag(args.directory, args.odom, args.truth, args.start_ns)
+            result = evaluate(args.case, rows)
+            if args.export:
+                with args.export.open("x", encoding="utf-8", newline="") as f:
+                    writer = csv.writer(f)
+                    writer.writerow(HEADER)
+                    writer.writerows(rows)
+        elif args.operation == "summarize":
             result = summarize(args.directories)
         else:
             result = evaluate(args.case, read(args.csv))

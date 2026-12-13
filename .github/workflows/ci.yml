@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install .
+      - run: python -m pip install ".[bag]"
       - run: python -m unittest discover -s tests -v
       - run: |
           motioncheck demo reports
@@ -39,15 +39,24 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             python3-venv ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge \
-            ros-jazzy-gz-tools-vendor ros-jazzy-nav-msgs
+            ros-jazzy-gz-tools-vendor ros-jazzy-nav-msgs ros-jazzy-rosbag2-py ros-jazzy-rosbag2-storage-mcap
           dpkg-query -W 'ros-jazzy-*gz*'
       - name: Run physics and score the recorded traces
         run: |
           source /opt/ros/jazzy/setup.bash
           python3 -m venv --system-site-packages /tmp/bench-env
           source /tmp/bench-env/bin/activate
-          python -m pip install .
-          bash sim/repeat.sh 5 reports
+          python -m pip install ".[bag]"
+          MOTIONCHECK_BAGS=1 bash sim/repeat.sh 5 reports
+      - name: Replay native ROS 2 MCAP recordings and compare with online scores
+        run: |
+          source /tmp/bench-env/bin/activate
+          for trial in reports/trial-*; do
+            for case in straight reverse spin arc; do
+              motioncheck bag "$case" "$trial/$case-bag" > /tmp/replay.json
+              python -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open("/tmp/replay.json"))' "$trial/$case.json"
+            done
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -56,5 +65,7 @@ jobs:
             reports/trial-*/*.csv
             reports/trial-*/*.json
             reports/summary.json
+            reports/trial-1/*-bag/*.mcap
+            reports/trial-1/*-bag/metadata.yaml
           if-no-files-found: error
           retention-days: 7

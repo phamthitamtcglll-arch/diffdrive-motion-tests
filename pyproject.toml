@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diffdrive-motion-tests"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compare commanded motion, wheel odometry and simulator pose for differential drive robots."
 requires-python = ">=3.10"
 license = "MIT"
@@ -13,5 +13,8 @@ readme = "README.md"
 [project.scripts]
 motioncheck = "motioncheck:main"
 
+[project.optional-dependencies]
+bag = ["rosbags==0.11.11"]
+
 [tool.setuptools]
-py-modules = ["motioncheck"]
+py-modules = ["motioncheck", "motionbag"]
