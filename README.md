@@ -2,6 +2,10 @@
 
 Did the robot follow the command? Did wheel odometry describe what actually moved? Test both questions over the **whole trajectory**. The CLI scores synchronized CSVs using the Python standard library. The separate headless experiment runs a small, original SDF cart through ROS 2 and Gazebo Sim.
 
+[Try the four ROS 2 checks in Colab](https://colab.research.google.com/github/phamthitamtcglll-arch/diffdrive-motion-tests/blob/main/docs/ros2-checks.ipynb) · [Notebook source](https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/blob/main/docs/ros2-checks.ipynb)
+
+*Chạy thử cả bốn công cụ bằng dữ liệu mẫu, không cần cài ROS.*
+
 ## Chạy nhanh · Tiếng Việt
 
 Trong thư mục repo, dùng môi trường ảo Python 3.10 trở lên. Hai thư mục đầu ra phải chưa tồn tại. Đây là dữ liệu toán học tự tạo để kiểm tra bộ chấm điểm. Lệnh cuối cố ý tạo lỗi trôi odometry 0,12 m và phải trả mã 1.

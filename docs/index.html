@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four ROS 2 checks · A hands-on diagnostic lab</title>
+<meta name="description" content="Diagnose differential drive geometry, QoS compatibility, TF timestamp gaps and odometry drift with four open-source ROS 2 tools. Run the notebook without a ROS installation.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f9f8;color:#112f37;font:17px/1.55 system-ui,sans-serif}
+main,header,footer{max-width:1030px;margin:auto;padding:0 6%}
+header,footer{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-block:24px;font-size:14px}
+header b,.num,small{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em;color:#08695c}
+a{color:#006457;text-underline-offset:4px}
+a:hover{color:#b8380e}
+nav{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+h1,h2{letter-spacing:-.04em;line-height:1.11;margin:0}
+h1{font-size:clamp(36px,6vw,65px);max-width:750px}
+h2{font-size:clamp(23px,3vw,30px)}
+p{margin:12px 0 18px;max-width:690px}
+.hero{padding:48px 0 36px;border-top:2px solid #214849}
+.hero p{font-size:19px}
+.btn{background:#085d51;color:white;border-radius:6px;padding:12px 19px;font-weight:650;text-decoration:none}
+.btn:hover{background:#123841;color:white}
+article{display:grid;grid-template-columns:42px 1fr;gap:0 14px;padding:28px 0;border-top:1px solid #bdd1cb}
+article div{min-width:0}
+article nav{font-size:15px;font-weight:600}
+code{font:15px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+pre{background:#e5efeb;border-left:3px solid #157862;padding:12px 15px;white-space:pre-wrap}
+details{margin:22px 0 0;font-size:15px}
+summary{cursor:pointer;font-weight:600}
+aside{background:#132f39;color:#fafafa;padding:22px 24px;border-radius:8px;margin-bottom:25px}
+aside a{color:#b6f0d9}aside a:hover{color:white}
+aside p,footer{font-size:15px}
+@media(max-width:550px){article{grid-template-columns:1fr;gap:7px}header,footer{flex-wrap:wrap}.hero{padding-top:30px}}
+</style>
+</head>
+<body>
+<header><b>ROS 2 / FIELD NOTES</b><a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/blob/main/docs/ros2-checks.ipynb">Read the notebook</a></header>
+<main>
+<section class="hero">
+<h1>Why did the robot miss the turn?</h1>
+<p>Work through four different failures, from a wrong wheel spacing to a missing transform. Run the checks in a Python notebook with no robot or ROS installation.</p>
+<nav><a class="btn" href="https://colab.research.google.com/github/phamthitamtcglll-arch/diffdrive-motion-tests/blob/main/docs/ros2-checks.ipynb">Open in Colab ↗</a><a href="ros2-checks.ipynb" download>Download notebook</a></nav>
+<details open lang="vi"><summary>Hướng dẫn tiếng Việt</summary><p>Chọn Open in Colab và chạy lần lượt các ô, hoặc tải notebook về Jupyter. Bạn cần kết nối mạng. Sử dụng ví dụ có sẵn để kiểm tra khoảng cách bánh xe, chính sách QoS, thời điểm TF và sai lệch odometry. Giữ dữ liệu riêng tư trên máy của bạn.</p></details>
+</section>
+<article id="geometry"><span class="num">01</span><div>
+<h2>The wheel spacing looks right in RViz</h2>
+<p>Check the collision centers against the controller settings. The demo declares a 0.50 m track on a model with 0.40 m between wheels. Correcting the parameter clears the TRACK diagnostic.</p>
+<pre><code>drivecheck examples/pair.urdf --json</code></pre>
+<nav><a href="https://github.com/phamthitamtcglll-arch/urdf-drive-check">urdf-drive-check</a><a href="https://github.com/phamthitamtcglll-arch/urdf-drive-check/issues/new/choose">Report a geometry case</a></nav></div></article>
+<article id="qos"><span class="num">02</span><div>
+<h2>Only one publisher reaches the subscriber</h2>
+<p>Read a saved verbose topic snapshot. Preview a BEST_EFFORT request, then check whether the subscriber would miss retained samples. The preview leaves the live graph untouched.</p>
+<pre><code>qos-pairs examples/mixed.txt --try-reliability BEST_EFFORT</code></pre>
+<nav><a href="https://github.com/phamthitamtcglll-arch/qos-pair-audit">qos-pair-audit</a><a href="https://github.com/phamthitamtcglll-arch/qos-pair-audit/issues/new/choose">Report a QoS case</a></nav></div></article>
+<article id="tf"><span class="num">03</span><div>
+<h2>Laser scans fall between transforms</h2>
+<p>Generate a small MCAP file with a 400 ms gap. All 11 scans have bracketing transforms. Three fail when you set a stricter 150 ms interpolation limit.</p>
+<pre><code>tf-coverage demo sparse --gap
+tf-coverage check sparse --sensor /scan --target odom --max-gap-ms 150</code></pre>
+<nav><a href="https://github.com/phamthitamtcglll-arch/tf-bag-coverage">tf-bag-coverage</a><a href="https://github.com/phamthitamtcglll-arch/tf-bag-coverage/issues/new/choose">Report a TF case</a></nav></div></article>
+<article id="motion"><span class="num">04</span><div>
+<h2>Odometry agrees, but the path is off</h2>
+<p>Compare the commanded arc, the simulator pose and the wheel estimate at 151 timestamps. Trial 1 reached 4.961 mm peak path error and 4.800 mm peak wheel drift. The two peaks can occur at different times.</p>
+<pre><code>motioncheck check arc trial-1/arc.csv</code></pre>
+<nav><a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests">diffdrive-motion-tests</a><a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/releases/download/v0.1.0/gazebo-trials-v0.1.0.zip">Get the recordings</a><a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/issues/new/choose">Report a motion case</a></nav></div></article>
+<aside><strong>Run it locally or share a small reproduction</strong>
+<p>The notebook installs four v0.1.0 tools into temporary storage and checks the downloaded files against SHA-256 hashes. The first three examples are synthetic. The fourth uses <a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/actions/runs/49159907172">Gazebo simulation data</a>. For shell commands, install the tool from its repository first and use its examples or unpack the recordings.</p>
+<p>When reporting a problem, include the command, version and expected result. Replace private names and logs with a small synthetic example.</p></aside>
+</main>
+<footer>Independent open-source projects · MIT · AI-assisted development<a href="https://github.com/phamthitamtcglll-arch/diffdrive-motion-tests/blob/main/LICENSE">License</a></footer>
+</body>
+</html>
